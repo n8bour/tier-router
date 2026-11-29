@@ -52,8 +52,9 @@ Identify the active harness and resolve the three tiers (**Top**, **Middle**,
    ```
    Lookup order: `.agents/tier-router.json` (project override) -> `~/.config/tier-router/models.json` (global user config).
 2. If no mapping exists for `<harness_name>`:
-   - **Ask the user once** to pick their preferred **Top**, **Middle**, and **Low** model IDs for that harness (suggest available models/roles if the harness exposes them, e.g., `omp` Advisor/Driver/Fast roles or `pi` configured providers).
-   - Persist their choices immediately so future sessions never ask again:
+   - **Discover the user's live available models first** from the active harness (e.g., harness model-listing tool/CLI or local settings such as `~/.pi/agent/models.json` / `settings.json`, `~/.omp/agent/settings.json`, `agy models`, etc. — see [references/harnesses.md](./references/harnesses.md)). Never invent unavailable model IDs.
+   - **Use the harness's native interactive picker / choice UI** (e.g., `ask_question`, `AskUserQuestion`, `request_user_input`, `select`, or equivalent TUI picker) — **not plain text** — to present three single-select pickers (**Top**, **Middle**, **Low**) populated with the user's actual available models (putting the best-fit recommendation first for each tier). Only fall back to a numbered list if the harness has no interactive picker tool.
+   - Persist their choices immediately so future sessions never prompt again:
      ```bash
      node <skill_dir>/scripts/tier_config.mjs set --harness <harness_name> --top <model> --middle <model> --low <model>
      ```

@@ -8,5 +8,5 @@ Always optimize model quota without sacrificing output quality:
    - **Top (plan, architecture, high-risk review):** AGY `gemini-4-neon-high` (`pro`) · Claude `opus` · Codex `sol`
    - **Middle (main implementation, tests, debugging):** AGY `gemini-4-hydrogen-medium`/`high` (`flash`) · Claude `sonnet` · Codex `terra`
    - **Low (file search, boilerplate, tiny edits, log parsing):** AGY `gemini-3.8-flash-medium`/`low` (`flash_lite`) · Claude `haiku` · Codex `luna`
-   - **pi / omp / other harnesses:** Check `~/.config/tier-router/models.json` (or `.agents/tier-router.json`). If unconfigured for the active harness, ask the user once to pick their Top, Middle, and Low models and save the selection.
+   - **pi / omp / other harnesses:** Check `~/.config/tier-router/models.json` (or `.agents/tier-router.json`). If unconfigured for the active harness, discover the user's available models and use the harness's interactive picker tool (not plain text) to let them pick Top, Middle, and Low once, then save the selection.
 4. **Deterministic first:** Run tests, typechecks, and linters (0 tokens) before spending Top-tier tokens on review.

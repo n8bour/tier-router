@@ -62,8 +62,10 @@ flowchart TD
 For `pi`, `omp`, or any other harness, `tier-router` checks
 `.agents/tier-router.json` (project override) and
 `~/.config/tier-router/models.json` (global user config). If no mapping exists
-yet, it asks you once to pick your Top, Middle, and Low models and saves them
-for all future sessions.
+yet, it discovers the user's live available models from that harness and opens
+the harness's native interactive picker (rather than plain text) so you can
+select your Top, Middle, and Low models once and save them for all future
+sessions.
 
 ## Install
 

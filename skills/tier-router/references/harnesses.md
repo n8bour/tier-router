@@ -72,7 +72,7 @@ Detailed model tier mappings and dispatch commands for every supported agent har
 
 - **Installation:** `pi` reads `./skills` from `package.json` (`"pi": { "skills": ["./skills"] }`) or `~/.pi/agent/skills/tier-router`.
 - **Model selection:** Because `pi` supports 15+ providers and user-configured models, check `node <skill_dir>/scripts/tier_config.mjs get --harness pi` first.
-- If unconfigured, ask the user which configured `pi` models they want for **Top**, **Middle**, and **Low**, then save them via `tier_config.mjs set --harness pi ...`.
+- If unconfigured, discover the user's configured `pi` models (e.g. `pi --list-models`, `~/.pi/agent/models.json`, `~/.pi/agent/settings.json`, or active provider list) and use `pi`'s interactive picker/question UI to let them select **Top**, **Middle**, and **Low**, then save via `tier_config.mjs set --harness pi ...`.
 - When running sub-invocations or switching roles in `pi`, use the saved model IDs (or `/model` / `Ctrl+L` when operating interactively).
 
 ### `omp` (Oh My Pi)
@@ -82,20 +82,21 @@ Detailed model tier mappings and dispatch commands for every supported agent har
   - **Top** -> `Advisor` role (planning, architecture critique, high-risk review)
   - **Middle** -> `Driver` / default role (coding, editing, testing)
   - **Low** -> Fast subagent / background discovery & boilerplate
-- If `~/.config/tier-router/models.json` has no `omp` entry, ask the user once to confirm their **Top / Middle / Low** models (or confirm `omp`'s configured Advisor/Driver/Fast models) and persist them.
+- If `~/.config/tier-router/models.json` has no `omp` entry, discover the user's available models / configured `omp` roles (e.g. `~/.omp/agent/settings.json` or `omp`'s model list) and use `omp`'s interactive picker/question UI to let them pick **Top**, **Middle**, and **Low**, then persist them.
 
 ---
 
-## 3. Asking the User for Unconfigured Harnesses
+## 3. Picking Models via the Harness UI (Unconfigured Harnesses)
 
-When running on `pi`, `omp`, or an unknown harness with no saved mapping, ask one concise question:
+When running on `pi`, `omp`, or any unconfigured harness, **do not ask the user to type model names in plain text** if the harness provides an interactive picker/choice tool:
 
-> "To optimize quota on `<harness>`, which models should `tier-router` use for each tier?
-> 1. **Top** (planning, architecture, final review)
-> 2. **Middle** (core implementation, tests, debugging)
-> 3. **Low** (file discovery, boilerplate, tiny edits)"
-
-Then immediately persist the answer:
+1. **Discover available models first:** Query the harness's model list tool, CLI command, or local settings file so every option shown is a real model the user actually has access to.
+2. **Launch the harness's interactive picker** (`ask_question`, `AskUserQuestion`, `request_user_input`, `select`, or equivalent TUI selector) with 3 single-select prompts populated from those live models:
+   - **Top** (planning, architecture, final review) — put the strongest reasoning model first as `(Recommended)`
+   - **Middle** (core implementation, tests, debugging) — put the balanced coding model first as `(Recommended)`
+   - **Low** (file discovery, boilerplate, tiny edits) — put the fastest/cheapest model first as `(Recommended)`
+3. **Plain-text fallback only when no picker exists:** If the harness exposes no interactive selection tool at all, present a numbered list of the discovered models so the user can reply with numbers (e.g., `1, 3, 5`) instead of typing full model IDs.
+4. **Persist immediately:**
 
 ```bash
 node <skill_dir>/scripts/tier_config.mjs set \
