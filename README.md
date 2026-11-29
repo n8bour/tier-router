@@ -107,8 +107,12 @@ omp plugin install tier-router@tier-router         # --scope project for one pro
 ```
 
 Invoke with `/skill:tier-router` (or let `omp` trigger it from its description).
-Run `/reload-plugins` in an open session. Update with
-`omp plugin upgrade tier-router@tier-router`.
+Run `/reload-plugins` in an open session. Update with:
+
+```bash
+omp plugin marketplace update
+omp plugin upgrade tier-router@tier-router
+```
 
 ### pi
 
