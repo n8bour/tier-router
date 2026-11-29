@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "tier-router",
+  "version": "1.0.0",
+  "description": "Quota-optimizing tiered model router: Top model for planning/review, Middle for main execution, Low for tiny/mechanical tasks across AGY, Claude Code, Codex, pi, omp, and custom harnesses.",
+  "author": {
+    "name": "n8bour",
+    "url": "https://github.com/n8bour"
+  },
+  "homepage": "https://github.com/n8bour/tier-router",
+  "repository": "https://github.com/n8bour/tier-router",
+  "logo": "assets/logo.svg"
+}

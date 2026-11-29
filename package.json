@@ -1,0 +1,33 @@
+{
+  "name": "tier-router",
+  "version": "1.0.0",
+  "description": "Quota-optimizing tiered model router for AGY, Claude Code, Codex, pi, omp, and custom harnesses.",
+  "keywords": [
+    "pi-package",
+    "skill",
+    "agent-skills",
+    "antigravity",
+    "claude-code",
+    "codex",
+    "omp",
+    "model-routing",
+    "quota"
+  ],
+  "license": "MIT",
+  "author": "n8bour",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/n8bour/tier-router.git"
+  },
+  "files": [
+    "skills",
+    "rules",
+    "README.md",
+    "LICENSE"
+  ],
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

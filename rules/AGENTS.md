@@ -1,0 +1,12 @@
+# Quota-Optimizing Tiered Model Routing
+
+Always optimize model quota without sacrificing output quality:
+
+1. **Triage first:** If the user's request is a quick Q&A, 1–2 file lookup, or trivial single-file edit (< 5 min), answer or edit directly—do **not** spawn subagents or swarms.
+2. **Trigger `tier-router`:** For multi-step engineering tasks, architecture/planning, parallelizable work, complex debugging, or high-risk changes, load and follow `skills/tier-router/SKILL.md`.
+3. **Default model tiers:**
+   - **Top (plan, architecture, high-risk review):** AGY `gemini-4-neon-high` (`pro`) · Claude `opus` · Codex `sol`
+   - **Middle (main implementation, tests, debugging):** AGY `gemini-4-hydrogen-medium`/`high` (`flash`) · Claude `sonnet` · Codex `terra`
+   - **Low (file search, boilerplate, tiny edits, log parsing):** AGY `gemini-3.8-flash-medium`/`low` (`flash_lite`) · Claude `haiku` · Codex `luna`
+   - **pi / omp / other harnesses:** Check `~/.config/tier-router/models.json` (or `.agents/tier-router.json`). If unconfigured for the active harness, ask the user once to pick their Top, Middle, and Low models and save the selection.
+4. **Deterministic first:** Run tests, typechecks, and linters (0 tokens) before spending Top-tier tokens on review.

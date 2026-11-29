@@ -1,0 +1,14 @@
+{
+  "name": "tier-router",
+  "owner": {
+    "name": "n8bour"
+  },
+  "plugins": [
+    {
+      "name": "tier-router",
+      "source": "./",
+      "description": "Quota-optimizing tiered model router for AGY, Claude Code, Codex, pi, omp, and custom harnesses.",
+      "category": "development"
+    }
+  ]
+}

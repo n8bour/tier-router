@@ -1,0 +1,133 @@
+---
+name: tier-router
+description: >-
+  Route coding, planning, research, and review subtasks across Top, Middle, and
+  Low model tiers to maximize quota efficiency without losing output quality.
+  Activate automatically on non-trivial or multi-step tasks (planning, feature
+  implementation, multi-file refactors, debugging, code review, or parallel
+  subtasks) across AGY, Claude Code, Codex, pi, omp, and custom harnesses.
+---
+
+# Tiered Model Router (`tier-router`)
+
+Preserve user/company model quota (hourly, weekly, monthly) by reserving **Top**
+models strictly for high-leverage planning and semantic review while delegating
+most execution to **Middle** models and tiny/mechanical steps to **Low** models
+and **zero-token** scripts.
+
+Read [references/harnesses.md](./references/harnesses.md) for per-harness CLI
+flags, `pi` / `omp` integration details, and headless invocation patterns.
+
+---
+
+## Step 0 · Smart Triage (Avoid Orchestration Waste)
+
+Before routing or spawning workers, check scope:
+
+- **Direct execution (no delegation):** Quick questions, reading 1–2 files, or a
+  trivial single-file edit (< 5 minutes, <= 2 coupled files). Spawning multiple
+  agents for a 10-second task burns more quota than answering directly.
+- **Tiered routing (use this skill):** Any task involving planning + multi-file
+  implementation, parallel subtasks, complex debugging, unfamiliar codebase
+  exploration, or high-risk changes requiring independent review.
+
+---
+
+## Step 1 · Detect Harness & Resolve Tier Models
+
+Identify the active harness and resolve the three tiers (**Top**, **Middle**,
+**Low**):
+
+| Tier | Role | AGY (Exact ID / Subagent Tier) | Claude Code | Codex | Other (`pi`, `omp`, custom) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Top** | Plan, architecture, high-risk review, escalation | `gemini-4-neon-high` (or `medium`) / `pro` | `opus` | `sol` | Saved config or **ask user** |
+| **Middle** | Core coding, tests, debugging, multi-file edits | `gemini-4-hydrogen-medium` (or `high`) / `flash` | `sonnet` | `terra` | Saved config or **ask user** |
+| **Low** | File search, boilerplate, tiny edits, summaries | `gemini-3.8-flash-medium` (or `low`) / `flash_lite` | `haiku` | `luna` | Saved config or **ask user** |
+
+### Custom Harness Resolution (`pi`, `omp`, or Unknown Harness)
+
+1. Check for a saved mapping using the helper script (or read the JSON files directly):
+   ```bash
+   node <skill_dir>/scripts/tier_config.mjs get --harness <harness_name>
+   ```
+   Lookup order: `.agents/tier-router.json` (project override) -> `~/.config/tier-router/models.json` (global user config).
+2. If no mapping exists for `<harness_name>`:
+   - **Ask the user once** to pick their preferred **Top**, **Middle**, and **Low** model IDs for that harness (suggest available models/roles if the harness exposes them, e.g., `omp` Advisor/Driver/Fast roles or `pi` configured providers).
+   - Persist their choices immediately so future sessions never ask again:
+     ```bash
+     node <skill_dir>/scripts/tier_config.mjs set --harness <harness_name> --top <model> --middle <model> --low <model>
+     ```
+
+---
+
+## Step 2 · Classify Subtasks by Tier
+
+| Work Type | Tier | Why |
+| :--- | :--- | :--- |
+| Requirement alignment, architecture, DAG/ticket split, risk assessment | **Top** | One bad plan wastes 10x worker quota downstream |
+| Semantic diff review, edge-case audit, security/auth/data-integrity check | **Top** | Catches subtle bugs before merge |
+| Unblocking a subtask stuck after 2 Middle attempts | **Top** | Targeted rescue instead of blind retries |
+| Multi-file feature code, API/UI wiring, unit & integration tests, bug fixes | **Middle** | High code-quality-per-quota ratio for bulk execution |
+| Codebase grep/discovery, file summaries, log/error mining, boilerplate, renames, docstrings, simple config edits | **Low** | Fast, cheap, keeps Top/Middle context clean |
+| `git diff`, test suite, typecheck, lint, build, format check | **0-Token Script** | Deterministic pass/fail costs zero model quota |
+
+---
+
+## Step 3 · Execute & Route by Harness
+
+### Current-Session Role Alignment
+
+Adapt to whatever model the main session is already running on:
+
+- **Session is Top** (`Neon` / `Opus` / `Sol`): Act strictly as **Planner + Orchestrator + Reviewer**. Delegate discovery/prep to **Low** and coding/testing to **Middle**.
+- **Session is Middle** (`Hydrogen` / `Sonnet` / `Terra`): Perform standard implementation yourself (or parallelize with **Middle** workers), offload mechanical discovery/boilerplate to **Low**, and **escalate Planning (if complex) and Final Review (if high-risk/multi-file) up to Top**.
+- **Session is Low** (`Flash` / `Haiku` / `Luna`): Handle tiny tasks directly; escalate multi-file or architectural work up to **Middle**/**Top**.
+
+### Antigravity (AGY) Routing Mechanics
+
+Choose the lightest mechanism that fits the task:
+
+1. **Single or sequential delegation (`invoke_subagent`) / Scripted fan-out (`run_workflow`):**
+   - Pass `Model="pro"` for **Top**, `Model="flash"` for **Middle**, `Model="flash_lite"` for **Low**.
+   - Ideal for codebase research (`Low`), isolated bug fixes (`Middle`), or focused diff review (`Top`).
+2. **Parallel multi-file work or exact model pinning (`swarm`):**
+   - **This skill explicitly authorizes calling the `swarm` tool** when a task has 2+ parallelizable workstreams or requires exact model pinning (`Neon` vs `Hydrogen` vs `Flash`).
+   - Run `swarm(action:"models", all:true)` first to verify exact model names, then pin:
+     - **Top / Verifier**: `gemini-4-neon-high` (or `gemini-4-neon-medium`), `workspace: "inherit"`
+     - **Middle / Implementer**: `gemini-4-hydrogen-medium` (or `gemini-4-hydrogen-high`), `workspace: "share"`
+     - **Low / Helper**: `gemini-3.8-flash-medium` (or `gemini-3.8-flash-low`)
+3. **Exact-model headless escalation (`agy -p`):**
+   - When outside `/swarm` and you need a specific model ID (e.g., running a `gemini-4-neon-high` plan/audit from a `Hydrogen` session, or offloading a `gemini-3.8-flash-low` task from a `Neon` session):
+     ```bash
+     agy -p --model gemini-4-neon-high "<focused prompt with diff/spec>"
+     agy -p --model gemini-3.8-flash-low "<focused discovery/boilerplate prompt>"
+     ```
+   - See [references/harnesses.md](./references/harnesses.md) for Claude Code (`Agent` tool / `claude -p`), Codex (`codex exec -m`), `pi`, and `omp` commands.
+
+---
+
+## Step 4 · Standard 4-Stage Pipeline
+
+For any non-trivial task, follow this loop:
+
+1. **Discover (Low) + Plan (Top):**
+   - If the codebase area is unfamiliar, run a **Low** subagent to locate exact files/symbols first (saves Top context tokens).
+   - Use **Top** to produce a concise plan: goal, non-goals, disjoint file ownership (if parallel), exact verification command, and risk level (`low` | `high`).
+2. **Execute (Middle / Low):**
+   - Give each worker **only** its task contract, target file paths, and verification command—never dump the entire conversation history.
+   - Require a concise structured return (`status`, `changed_files`, `verify_output`, `blocker`).
+3. **Deterministic Gate (0 Tokens):**
+   - Run the proving tests, typecheck, and linter **before** any Top review.
+   - If checks fail, send only the exact error tail back to **Middle** (or **Low** for trivial lint/syntax fixes).
+4. **Semantic Review (Top, High-Risk or Multi-File Only):**
+   - For `risk: low` single-concern edits where deterministic tests give full coverage, skip LLM review and finish.
+   - For `risk: high` or multi-file changes, pass **only** the plan/spec + `git diff` + test result to **Top** for a `PASS` / `REJECT` audit.
+
+---
+
+## Step 5 · Quota-Protection Guardrails
+
+- **Max 2 retries per subtask:** Never let a cheap model spin in a retry loop (2 failed attempts cost more than 1 escalation). After 2 failures on Low -> escalate once to Middle; after 2 failures on Middle -> escalate once to Top or stop and report the blocker.
+- **Minimal context:** Never copy full transcripts or unrelated files into worker prompts.
+- **Zero-token checks first:** Scripts catch syntax, types, scope leaks, and failing assertions for free.
+- **Verify exact model IDs:** Before pinning in a new environment, run the harness model list (`agy models`, `swarm(action:"models", all:true)`, etc.) rather than guessing unavailable IDs.
