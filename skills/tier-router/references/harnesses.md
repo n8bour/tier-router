@@ -107,3 +107,20 @@ node <skill_dir>/scripts/tier_config.mjs set \
 ```
 
 Use `--project` instead of global storage if the user wants repository-specific overrides in `.agents/tier-router.json`.
+
+---
+
+## 4. Listing Live Models
+
+Used by `/tier-router config` and `reset` to populate the picker. Offer only models the user can actually run.
+
+| Harness | How to list available models |
+| :--- | :--- |
+| **`omp`** | `omp models --json` returns `{"models":[{"provider","kind","id","selector","name",...}]}`. Keep `kind == "chat"` and use `selector` (e.g. `anthropic/claude-sonnet-5-5`) as the value. Example: `omp models --json \| jq -r '.models[] \| select(.kind=="chat") \| .selector'`. Narrow with `omp models <provider>` or `omp models find <text>`. |
+| **`pi`** | `pi --list-models`, else `~/.pi/agent/models.json` / `~/.pi/agent/settings.json`. |
+| **Antigravity (`agy`)** | `agy models`, or `swarm(action:"models", all:true)` inside a session. |
+| **Claude Code (`claude`)** | No list command: offer the aliases `opus`, `sonnet`, `haiku` plus any full model IDs shown by `/model`. |
+| **Codex (`codex`)** | Models shown by `/model` in the Codex TUI, or those configured in `~/.codex/config.toml`. |
+| **Custom / unknown** | The harness's own model-listing tool or CLI, or its settings file. |
+
+If the list is empty or the command fails, say so and fall back to asking for the model IDs as free text; never fabricate options.

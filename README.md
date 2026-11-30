@@ -180,8 +180,27 @@ foreach ($d in "$HOME\.agents\skills", "$HOME\.claude\skills", "$HOME\.gemini\co
 Once installed, `tier-router` activates automatically on non-trivial, multi-step
 tasks (or when explicitly invoked as `/tier-router` / `/skill:tier-router`).
 
-You can also pre-configure `pi`, `omp`, or custom harnesses—or override built-in
-defaults—using the bundled zero-dependency Node.js helper:
+### Slash commands (from any directory)
+
+Choose or change your Top / Middle / Low models at any time, from any working
+directory, with no need to locate the install folder:
+
+| Command | What happens |
+| :--- | :--- |
+| `/tier-router config` | Opens your harness's native picker for Top, Middle, and Low, listing the models actually available on that harness, with your current choice preselected |
+| `/tier-router config middle` | Same, for one tier only (`top`, `middle`, or `low`) |
+| `/tier-router reset` | Clears the saved mapping, then opens the picker again |
+| `/tier-router show` | Prints the effective mapping and whether it comes from project, global, or built-in |
+
+Add `--project` to save to `.agents/tier-router.json` for the current repo
+instead of the global `~/.config/tier-router/models.json`. On `omp` use
+`/skill:tier-router config`.
+
+### Helper script (optional)
+
+The same operations are available through the bundled zero-dependency Node.js
+helper, which the commands above call for you (run from the repo root, or use the
+absolute path to `scripts/tier_config.mjs`):
 
 ```bash
 # Inspect current resolution for a harness
@@ -202,6 +221,9 @@ node skills/tier-router/scripts/tier_config.mjs set \
   --middle "<middle-model>" \
   --low "<low-model>" \
   --project
+
+# Change only one tier; the other two keep their current (saved or built-in) values
+node skills/tier-router/scripts/tier_config.mjs set --harness claude --middle "sonnet"
 
 # List all layers or reset a saved override
 node skills/tier-router/scripts/tier_config.mjs list

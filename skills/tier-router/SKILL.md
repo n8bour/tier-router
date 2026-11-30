@@ -6,6 +6,9 @@ description: >-
   Activate automatically on non-trivial or multi-step tasks (planning, feature
   implementation, multi-file refactors, debugging, code review, or parallel
   subtasks) across AGY, Claude Code, Codex, pi, omp, and custom harnesses.
+  Also handles the explicit commands `/tier-router config`, `/tier-router
+  reset`, and `/tier-router show` to (re)choose the Top/Middle/Low models from
+  the harness's live model list.
 ---
 
 # Tiered Model Router (`tier-router`)
@@ -17,6 +20,69 @@ and **zero-token** scripts.
 
 Read [references/harnesses.md](./references/harnesses.md) for per-harness CLI
 flags, `pi` / `omp` integration details, and headless invocation patterns.
+
+---
+
+## Commands · `/tier-router config | reset | show`
+
+If the user invoked the skill with one of these arguments (`/tier-router config`,
+`/skill:tier-router config`, or asked in plain words to change, switch, or reset
+the tier models), run **only** the command below. Skip Step 0 and the pipeline.
+
+| Command | Effect |
+| :--- | :--- |
+| `config` (alias `reconfigure`) | Pop up the model picker for all three tiers, populated from the harness's live models |
+| `config top` / `middle` / `low` | Same, but only that tier is asked; the other two keep their value |
+| `reset` | Delete the saved mapping, then run `config` so the user picks again (built-in defaults apply if they cancel) |
+| `show` | Print the effective mapping and its source (`project` / `global` / `builtin`) |
+
+Append `--project` to any of them to target `.agents/tier-router.json` in the
+current workspace instead of the global `~/.config/tier-router/models.json`.
+
+**Running the script from anywhere.** `<skill_dir>` is the absolute directory of
+this `SKILL.md` (shown when the skill was loaded). Always call the helper by its
+absolute path, e.g. `node "<skill_dir>/scripts/tier_config.mjs" ...`. NEVER ask
+the user to `cd` into the install folder. The global config is cwd-independent;
+for `--project`, add `--project-dir "<workspace root>"` if the cwd is not it.
+
+### `config` flow
+
+1. **Detect the harness** (`agy`, `claude`, `codex`, `omp`, `pi`, or the custom name).
+2. **Read the current mapping:**
+   ```bash
+   node "<skill_dir>/scripts/tier_config.mjs" get --harness <harness>
+   ```
+   Exit code 2 means nothing is configured yet; there is no current value to preselect.
+3. **Discover the live models** with the harness's own listing command (table in
+   [references/harnesses.md](./references/harnesses.md#4-listing-live-models)).
+   Use only chat-capable models the user can actually run; never invent IDs.
+   If a saved ID is not in the live list, say so and do not preselect it.
+4. **Show the native interactive picker** (`ask`, `ask_question`,
+   `AskUserQuestion`, `request_user_input`, or equivalent), NOT plain text:
+   - One single-select control per tier being configured (**Top**, **Middle**,
+     **Low**), every option a live model. Use a dropdown/`select` when the list is
+     long.
+   - Preselect the current value; for an unconfigured tier preselect the best fit
+     (strongest reasoning for Top, balanced coder for Middle, fastest/cheapest for Low).
+   - Fall back to a numbered list only if the harness has no picker tool.
+   - If the user cancels, change nothing.
+5. **Save only what changed** (omitted tiers keep their current value):
+   ```bash
+   node "<skill_dir>/scripts/tier_config.mjs" set --harness <harness> [--top <m>] [--middle <m>] [--low <m>] [--project]
+   ```
+6. **Confirm** by running `get` again and reporting the new Top/Middle/Low and the source.
+
+### `reset` flow
+
+1. Run `node "<skill_dir>/scripts/tier_config.mjs" reset --harness <harness> [--project]`.
+2. Run the `config` flow above so the user can pick again right away. For `agy`,
+   `claude`, and `codex` the built-in defaults apply if they cancel; for `pi`,
+   `omp`, and custom harnesses the next routed task asks again.
+
+### `show` flow
+
+Run `get --harness <harness>` and `list`, and report the effective mapping, its
+`source`, and any project override that shadows the global value.
 
 ---
 
@@ -58,6 +124,13 @@ Identify the active harness and resolve the three tiers (**Top**, **Middle**,
      ```bash
      node <skill_dir>/scripts/tier_config.mjs set --harness <harness_name> --top <model> --middle <model> --low <model>
      ```
+
+### Reconfiguring Saved Models
+
+To change, switch, or reset the saved models at any time, follow
+[Commands · `/tier-router config | reset | show`](#commands--tier-router-config--reset--show).
+Also run the `config` flow when a saved model no longer appears in the live model
+list.
 
 ---
 

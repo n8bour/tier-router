@@ -152,3 +152,31 @@ test("supports global set, project override precedence, list, and reset", () => 
     fs.rmSync(proj, { recursive: true, force: true });
   }
 });
+
+test("partial set changes one tier and keeps the other inherited tiers", () => {
+  const home = makeTempDir("tier-router-home-");
+  const proj = makeTempDir("tier-router-proj-");
+  try {
+    const env = { HOME: home, USERPROFILE: home };
+
+    const partial = runCli(
+      ["--project-dir", proj, "set", "--harness", "claude", "--middle", "custom-mid"],
+      env
+    );
+    assert.equal(partial.status, 0);
+
+    const got = runCli(["--project-dir", proj, "get", "--harness", "claude"], env);
+    assert.equal(got.status, 0);
+    assert.deepEqual(JSON.parse(got.stdout).tiers, {
+      top: "opus",
+      middle: "custom-mid",
+      low: "haiku",
+    });
+
+    const missing = runCli(["--project-dir", proj, "set", "--harness", "pi", "--top", "t"], env);
+    assert.equal(missing.status, 1);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+    fs.rmSync(proj, { recursive: true, force: true });
+  }
+});

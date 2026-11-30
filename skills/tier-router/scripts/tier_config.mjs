@@ -157,8 +157,11 @@ function printHelp() {
       "",
       "Commands:",
       "  get   --harness <name>                         Resolve Top/Middle/Low models",
-      "  set   --harness <name> --top <m> --middle <m> --low <m> [--project]",
-      "                                                 Save model mapping globally or per-project",
+      "  set   --harness <name> [--top <m>] [--middle <m>] [--low <m>] [--project]",
+      "                                                 Save mapping globally or per-project; omitted tiers keep",
+      "                                                 their current value (saved or builtin), so one tier can be",
+      "                                                 reconfigured alone. All three are required on first save",
+      "                                                 for harnesses with no current mapping.",
       "  list                                           Show builtin, global, and project mappings",
       "  reset --harness <name> [--project]             Remove a saved mapping",
     ].join("\n")
@@ -180,15 +183,21 @@ if (command === "get") {
   process.exit(result.configured ? 0 : 2);
 } else if (command === "set") {
   const harness = normalizeHarness(requireFlag(flags, "harness"));
-  const top = requireFlag(flags, "top");
-  const middle = requireFlag(flags, "middle");
-  const low = requireFlag(flags, "low");
   const target = flags.project ? path.join(projectDir, PROJECT_CONFIG_REL) : GLOBAL_CONFIG_PATH;
   const cfg = loadJson(target);
   if (!cfg.harnesses || typeof cfg.harnesses !== "object" || Array.isArray(cfg.harnesses)) {
     cfg.harnesses = {};
   }
-  cfg.harnesses[harness] = { top, middle, low };
+  const current = resolveHarness(harness, projectDir).tiers ?? {};
+  const tiers = {};
+  for (const tier of ["top", "middle", "low"]) {
+    tiers[tier] = typeof flags[tier] === "string" && flags[tier] ? flags[tier] : current[tier];
+    if (!tiers[tier]) {
+      console.error(`Missing required flag --${tier} (no current mapping to keep for '${harness}')`);
+      process.exit(1);
+    }
+  }
+  cfg.harnesses[harness] = tiers;
   saveJson(target, cfg);
   console.log(
     JSON.stringify(
