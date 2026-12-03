@@ -1,6 +1,6 @@
 {
   "name": "tier-router",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Quota-optimizing tiered model router: Top model for planning/review, Middle for main execution, Low for tiny/mechanical tasks across AGY, Claude Code, Codex, pi, omp, and custom harnesses.",
   "author": {
     "name": "n8bour"
