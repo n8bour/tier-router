@@ -27,8 +27,9 @@ everything on a cheap model degrades architecture and misses subtle bugs.
    and unblocking stuck subtasks.
 3. **Middle & Low tiers for volume.** Delegate bulk coding, debugging, and real
    tests to your Middle model (`Hydrogen` / `Sonnet` / `Terra`), and offload
-   file discovery, log extraction, boilerplate, doc updates, and tiny edits to
-   your Low model (`Gemini 3.8 Flash` / `Haiku` / `Luna`).
+   literal file lookups, boilerplate, doc updates, and mechanical edits that pass
+   the Low gate in `SKILL.md` (`Gemini 3.8 Flash` / `Haiku` / `Luna`). Anything
+   needing diagnosis or behavioral judgment stays on Middle.
 4. **Zero-token gates before review.** Run tests, typechecks, and linters
    deterministically before spending a single Top-tier review token, with a hard
    2-retry circuit breaker per subtask.
@@ -40,8 +41,8 @@ flowchart TD
     U["User task"] --> T{"Smart Triage<br/>Quick Q&amp;A or ≤ 2 coupled files?"}
     T -- yes --> D["Execute directly<br/>(no orchestration overhead)"]
     T -- no --> H["Detect harness &amp; resolve tiers<br/>(builtin or saved config; ask once if custom)"]
-    H --> P["Discover (Low) + Plan (Top)<br/>compact spec, file scope, verify cmd, risk"]
-    P --> E["Execute subtasks<br/>Middle for core code &amp; tests · Low for tiny/mechanical"]
+    H --> P["Locate (Low, literal only) + Plan (Top)<br/>compact spec, file scope, verify cmd, risk"]
+    P --> E["Execute subtasks<br/>Middle by default · Low only for gate-passing mechanical work"]
     E --> G{"Deterministic Gate (0 tokens)<br/>tests, typecheck, lint"}
     G -- "fail (< 2 retries)" --> E
     G -- "fail (= 2 retries)" --> X["Escalate one tier or report blocker"]
@@ -57,7 +58,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Top** | Plan, architecture, high-risk review, escalation | `gemini-4-neon-high` (`pro`) | `opus` | `sol` | Ask user once & save |
 | **Middle** | Core implementation, tests, debugging | `gemini-4-hydrogen-medium` (`flash`) | `sonnet` | `terra` | Ask user once & save |
-| **Low** | File search, boilerplate, tiny edits, summaries | `gemini-3.8-flash-medium` (`flash_lite`) | `haiku` | `luna` | Ask user once & save |
+| **Low** | Literal lookups, boilerplate, mechanical edits (gate-passing only) | `gemini-3.8-flash-medium` (`flash_lite`) | `haiku` | `luna` | Ask user once & save |
 
 For `pi`, `omp`, or any other harness, `tier-router` checks
 `.agents/tier-router.json` (project override) and

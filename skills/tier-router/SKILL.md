@@ -108,7 +108,7 @@ Identify the active harness and resolve the three tiers (**Top**, **Middle**,
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Top** | Plan, architecture, high-risk review, escalation | `gemini-4-neon-high` (or `medium`) / `pro` | `opus` | `sol` | Saved config or **ask user** |
 | **Middle** | Core coding, tests, debugging, multi-file edits | `gemini-4-hydrogen-medium` (or `high`) / `flash` | `sonnet` | `terra` | Saved config or **ask user** |
-| **Low** | File search, boilerplate, tiny edits, summaries | `gemini-3.8-flash-medium` (or `low`) / `flash_lite` | `haiku` | `luna` | Saved config or **ask user** |
+| **Low** | Literal lookups, boilerplate, mechanical edits (gate-passing only; default is Middle) | `gemini-3.8-flash-medium` (or `low`) / `flash_lite` | `haiku` | `luna` | Saved config or **ask user** |
 
 ### Custom Harness Resolution (`pi`, `omp`, or Unknown Harness)
 
@@ -142,8 +142,33 @@ list.
 | Semantic diff review, edge-case audit, security/auth/data-integrity check | **Top** | Catches subtle bugs before merge |
 | Unblocking a subtask stuck after 2 Middle attempts | **Top** | Targeted rescue instead of blind retries |
 | Multi-file feature code, API/UI wiring, unit & integration tests, bug fixes | **Middle** | High code-quality-per-quota ratio for bulk execution |
-| Codebase grep/discovery, file summaries, log/error mining, boilerplate, renames, docstrings, simple config edits | **Low** | Fast, cheap, keeps Top/Middle context clean |
+| Behavioral discovery ("how/where does X work"), root-causing from logs/errors, summaries that feed a decision, config with runtime effect, any single-file code change needing judgment | **Middle** | Wrong answers here silently corrupt the plan; a rerun costs more than the Low savings |
+| Literal lookups (find files/symbols/usages by name or pattern), extracting exact lines from logs, boilerplate from an existing template, mechanical renames, docstrings/comments, version bumps | **Low** | Fast, cheap, keeps Top/Middle context clean |
 | `git diff`, test suite, typecheck, lint, build, format check | **0-Token Script** | Deterministic pass/fail costs zero model quota |
+
+### Default Is Middle · Low Eligibility Gate
+
+**Middle is the default execution tier.** Low is an *opt-in downgrade*, not the
+starting point. Route a subtask to Low **only if every check below is true**;
+if any is false or unclear, use Middle:
+
+1. **Fully specified:** the prompt states exactly what to find or write (names,
+   patterns, template, target paths). The worker makes no design, diagnosis, or
+   prioritization choices.
+2. **Mechanical:** the change is copy/pattern-shaped (rename, boilerplate,
+   docstring, literal search) and needs no reasoning about runtime behavior.
+3. **Cheaply checkable:** a script or a glance verifies the result (tests,
+   typecheck, grep, diff of a few lines).
+4. **Low blast radius:** a wrong result is caught before it is acted on; it
+   does not feed a plan, a root-cause claim, or a review verdict unchecked.
+
+**Never Low**, regardless of size: debugging or root-cause analysis, writing or
+fixing tests, logic changes (even one line), cross-file behavior questions,
+public API / schema / auth / data changes, ambiguous or underspecified requests,
+and summarizing code the next step will rely on.
+
+**Tie-break:** "Would a wrong answer here force a Middle rerun?" → yes or
+unsure means Middle. Saving a Low call is never worth a Middle redo.
 
 ---
 
@@ -153,8 +178,8 @@ list.
 
 Adapt to whatever model the main session is already running on:
 
-- **Session is Top** (`Neon` / `Opus` / `Sol`): Act strictly as **Planner + Orchestrator + Reviewer**. Delegate discovery/prep to **Low** and coding/testing to **Middle**.
-- **Session is Middle** (`Hydrogen` / `Sonnet` / `Terra`): Perform standard implementation yourself (or parallelize with **Middle** workers), offload mechanical discovery/boilerplate to **Low**, and **escalate Planning (if complex) and Final Review (if high-risk/multi-file) up to Top**.
+- **Session is Top** (`Neon` / `Opus` / `Sol`): Act strictly as **Planner + Orchestrator + Reviewer**. Delegate literal lookups (per the Low gate) to **Low**, and all investigation, coding, and testing to **Middle**.
+- **Session is Middle** (`Hydrogen` / `Sonnet` / `Terra`): Perform standard implementation and investigation yourself (or parallelize with **Middle** workers). Offload only gate-passing mechanical work (literal search, boilerplate, renames) to **Low**, and **escalate Planning (if complex) and Final Review (if high-risk/multi-file) up to Top**.
 - **Session is Low** (`Flash` / `Haiku` / `Luna`): Handle tiny tasks directly; escalate multi-file or architectural work up to **Middle**/**Top**.
 
 ### Antigravity (AGY) Routing Mechanics
@@ -162,8 +187,8 @@ Adapt to whatever model the main session is already running on:
 Choose the lightest mechanism that fits the task:
 
 1. **Single or sequential delegation (`invoke_subagent`) / Scripted fan-out (`run_workflow`):**
-   - Pass `Model="pro"` for **Top**, `Model="flash"` for **Middle**, `Model="flash_lite"` for **Low**.
-   - Ideal for codebase research (`Low`), isolated bug fixes (`Middle`), or focused diff review (`Top`).
+   - Pass `Model="pro"` for **Top**, `Model="flash"` for **Middle** (default), `Model="flash_lite"` for **Low** (gate-passing work only).
+   - Ideal for isolated bug fixes and behavioral research (`Middle`), literal file/symbol lookups (`Low`), or focused diff review (`Top`).
 2. **Parallel multi-file work or exact model pinning (`swarm`):**
    - **This skill explicitly authorizes calling the `swarm` tool** when a task has 2+ parallelizable workstreams or requires exact model pinning (`Neon` vs `Hydrogen` vs `Flash`).
    - Run `swarm(action:"models", all:true)` first to verify exact model names, then pin:
@@ -174,7 +199,7 @@ Choose the lightest mechanism that fits the task:
    - When outside `/swarm` and you need a specific model ID (e.g., running a `gemini-4-neon-high` plan/audit from a `Hydrogen` session, or offloading a `gemini-3.8-flash-low` task from a `Neon` session):
      ```bash
      agy -p --model gemini-4-neon-high "<focused prompt with diff/spec>"
-     agy -p --model gemini-3.8-flash-low "<focused discovery/boilerplate prompt>"
+     agy -p --model gemini-3.8-flash-low "<focused literal-lookup or boilerplate prompt>"
      ```
    - See [references/harnesses.md](./references/harnesses.md) for Claude Code (`Agent` tool / `claude -p`), Codex (`codex exec -m`), `pi`, and `omp` commands.
 
@@ -184,15 +209,15 @@ Choose the lightest mechanism that fits the task:
 
 For any non-trivial task, follow this loop:
 
-1. **Discover (Low) + Plan (Top):**
-   - If the codebase area is unfamiliar, run a **Low** subagent to locate exact files/symbols first (saves Top context tokens).
+1. **Locate (Low, literal only) + Plan (Top):**
+   - If the codebase area is unfamiliar, run a **Low** subagent only for exact file/symbol lookups that pass the gate; anything requiring understanding of how code behaves goes to **Middle** (saves Top context tokens).
    - Use **Top** to produce a concise plan: goal, non-goals, disjoint file ownership (if parallel), exact verification command, and risk level (`low` | `high`).
-2. **Execute (Middle / Low):**
+2. **Execute (Middle; Low only if the gate passes):**
    - Give each worker **only** its task contract, target file paths, and verification command—never dump the entire conversation history.
    - Require a concise structured return (`status`, `changed_files`, `verify_output`, `blocker`).
 3. **Deterministic Gate (0 Tokens):**
    - Run the proving tests, typecheck, and linter **before** any Top review.
-   - If checks fail, send only the exact error tail back to **Middle** (or **Low** for trivial lint/syntax fixes).
+   - If checks fail, send only the exact error tail back to **Middle**. Low may fix trivial lint/syntax errors only when the error names the exact line and fix.
 4. **Semantic Review (Top, High-Risk or Multi-File Only):**
    - For `risk: low` single-concern edits where deterministic tests give full coverage, skip LLM review and finish.
    - For `risk: high` or multi-file changes, pass **only** the plan/spec + `git diff` + test result to **Top** for a `PASS` / `REJECT` audit.
@@ -201,7 +226,8 @@ For any non-trivial task, follow this loop:
 
 ## Step 5 · Quota-Protection Guardrails
 
-- **Max 2 retries per subtask:** Never let a cheap model spin in a retry loop (2 failed attempts cost more than 1 escalation). After 2 failures on Low -> escalate once to Middle; after 2 failures on Middle -> escalate once to Top or stop and report the blocker.
+- **Max 2 retries per subtask:** Never let a cheap model spin in a retry loop (2 failed attempts cost more than 1 escalation). Any Low attempt that hits ambiguity escalates to Middle immediately, without retrying on Low. After 2 failures on Middle -> escalate once to Top or stop and report the blocker.
 - **Minimal context:** Never copy full transcripts or unrelated files into worker prompts.
 - **Zero-token checks first:** Scripts catch syntax, types, scope leaks, and failing assertions for free.
 - **Verify exact model IDs:** Before pinning in a new environment, run the harness model list (`agy models`, `swarm(action:"models", all:true)`, etc.) rather than guessing unavailable IDs.
+- **Pre-route check:** Before assigning a subtask, apply the Low gate in Step 2. If it is unclear, assign Middle. Routing a task down and then escalating it costs more than routing it to Middle once.

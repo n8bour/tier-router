@@ -26,7 +26,7 @@ Detailed model tier mappings and dispatch commands for every supported agent har
 1. **`invoke_subagent` (single focused delegation):**
    - `Model="pro"` -> Top (plan, architecture, semantic diff audit)
    - `Model="flash"` -> Middle (feature coding, unit tests, bug fixes)
-   - `Model="flash_lite"` -> Low (codebase grep, log summarization, boilerplate)
+   - `Model="flash_lite"` -> Low (literal grep, boilerplate from a template; gate-passing work only)
 2. **`run_workflow` (scripted fan-out / pipeline):**
    - `agent(..., model="pro" | "flash" | "flash_lite")`
 3. **`swarm` (parallel `share` worktrees + exact model IDs):**
@@ -50,7 +50,7 @@ Detailed model tier mappings and dispatch commands for every supported agent har
 1. **Built-in `Agent` / `Task` tool:**
    - Pass `model: "opus"` for planning/review subagents.
    - Pass `model: "sonnet"` for implementation workers.
-   - Pass `model: "haiku"` for file search, log extraction, and tiny edits.
+   - Pass `model: "haiku"` for literal file search, exact-line log extraction, and boilerplate (gate-passing work only).
 2. **Headless CLI:**
    ```bash
    claude -p --model opus "<planning or review prompt>"
@@ -81,7 +81,7 @@ Detailed model tier mappings and dispatch commands for every supported agent har
 - **Role alignment:** Map the resolved tiers directly to `omp` roles:
   - **Top** -> `Advisor` role (planning, architecture critique, high-risk review)
   - **Middle** -> `Driver` / default role (coding, editing, testing)
-  - **Low** -> Fast subagent / background discovery & boilerplate
+  - **Low** -> Fast subagent for literal lookups and boilerplate (gate-passing work only)
 - If `~/.config/tier-router/models.json` has no `omp` entry, discover the user's available models / configured `omp` roles (e.g. `~/.omp/agent/settings.json` or `omp`'s model list) and use `omp`'s interactive picker/question UI to let them pick **Top**, **Middle**, and **Low**, then persist them.
 
 ---
@@ -94,7 +94,7 @@ When running on `pi`, `omp`, or any unconfigured harness, **do not ask the user 
 2. **Launch the harness's interactive picker** (`ask_question`, `AskUserQuestion`, `request_user_input`, `select`, or equivalent TUI selector) with 3 single-select prompts populated from those live models:
    - **Top** (planning, architecture, final review) — put the strongest reasoning model first as `(Recommended)`
    - **Middle** (core implementation, tests, debugging) — put the balanced coding model first as `(Recommended)`
-   - **Low** (file discovery, boilerplate, tiny edits) — put the fastest/cheapest model first as `(Recommended)`
+   - **Low** (literal lookups, boilerplate, gate-passing edits only) — put the fastest/cheapest model first as `(Recommended)`
 3. **Plain-text fallback only when no picker exists:** If the harness exposes no interactive selection tool at all, present a numbered list of the discovered models so the user can reply with numbers (e.g., `1, 3, 5`) instead of typing full model IDs.
 4. **Persist immediately:**
 
