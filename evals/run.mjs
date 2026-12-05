@@ -115,7 +115,10 @@ function buildPrompt(input) {
   );
 }
 
-/** Final assistant text and total cost from omp's JSONL stdout. */
+/**
+ * Answer text and total cost from omp's JSONL stdout. The text joins every assistant message, because a
+ * model may give the JSON answer and then end on a prose follow-up turn; the grader takes the last JSON.
+ */
 function parseOmpOutput(stdout) {
   let end;
   for (const line of stdout.split("\n")) {
@@ -130,9 +133,8 @@ function parseOmpOutput(stdout) {
   if (!end) return { text: "", cost: 0, error: "no agent_end event in omp output" };
   const assistants = (end.messages ?? []).filter((m) => m.role === "assistant");
   const cost = assistants.reduce((sum, m) => sum + (m.usage?.cost?.total ?? 0), 0);
-  const last = assistants.at(-1);
-  const text = last ? (last.content ?? []).filter((p) => p.type === "text").map((p) => p.text).join("") : "";
-  return { text, cost, error: last ? undefined : "no assistant message in agent_end" };
+  const text = assistants.map((m) => (m.content ?? []).filter((p) => p.type === "text").map((p) => p.text).join("")).join("\n\n");
+  return { text, cost, error: assistants.length ? undefined : "no assistant message in agent_end" };
 }
 
 function runOnce(opts, c) {
@@ -307,15 +309,15 @@ async function main() {
 
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, renderReport(opts, date, skillSha, rows, totals));
+  process.stdout.write(`Pass rate ${fmt(totals.passRate)}% (${totals.runsPassed}/${totals.runCount} runs fully passed), cost $${totals.cost.toFixed(4)}\nReport: ${outFile}\n`);
+  // Rate limits, timeouts and crashes say nothing about SKILL.md; a score built on them must not be compared.
+  if (totals.errored) fail(4, `INVALID: ${totals.errored} run(s) hit harness errors (rate limit, timeout, crash). Not added to history.jsonl; rerun later.`);
   const history = path.join(EVALS, "results", "history.jsonl");
   fs.mkdirSync(path.dirname(history), { recursive: true });
   fs.appendFileSync(
     history,
     `${JSON.stringify({ date, set: opts.set, model: opts.model, runs: opts.runs, passRate: Number(fmt(totals.passRate)), cost: Number(totals.cost.toFixed(4)), skillSha256: skillSha })}\n`,
   );
-
-  process.stdout.write(`Pass rate ${fmt(totals.passRate)}% (${totals.runsPassed}/${totals.runCount} runs fully passed), cost $${totals.cost.toFixed(4)}\nReport: ${outFile}\n`);
-  if (totals.errored === totals.runCount) fail(1, "every run failed in the harness (no output); see report Errors");
 }
 
 main().catch((e) => fail(1, e?.stack ?? String(e)));

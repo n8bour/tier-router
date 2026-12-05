@@ -1,1 +1,2 @@
 {"date":"2026-12-05","set":"cases","model":"anthropic/claude-haiku-5-5","runs":3,"passRate":99.7,"cost":0.1808,"skillSha256":"f79e54a934df3ca6ab5f4eca4a2274fee8eaa371337d2cf9322a90fbf4024cb5"}
+{"date":"2026-12-05","set":"cases","model":"anthropic/claude-haiku-5-5","runs":3,"passRate":99.7,"cost":0.1755,"skillSha256":"f79e54a934df3ca6ab5f4eca4a2274fee8eaa371337d2cf9322a90fbf4024cb5"}

@@ -28,3 +28,5 @@ Loop (at most 20 iterations):
 7. Report: iterations used, kept and reverted changes, final cases pass rate, the holdout pass rate (a holdout rate far below the cases rate means the changes overfit), and total cost.
 
 If the lock check fails (exit 3), something under `evals/` was modified: restore it with git and do not use `--relock`.
+
+If a run exits 4, some runs hit harness errors (rate limit, timeout, crash) and its score is invalid: do not keep or revert based on it; wait, then rerun the same command.
