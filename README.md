@@ -234,8 +234,44 @@ node skills/tier-router/scripts/tier_config.mjs reset --harness pi
 ## Tests
 
 ```bash
-node --test tests/test.mjs
+node --test tests/test.mjs tests/evals.test.mjs
 ```
+
+## Evals
+
+`evals/` measures whether a model following `SKILL.md` makes the right routing
+decision: Step 0 triage (direct vs routed) and the Step 2 tier per subtask
+(Top, Middle, Low, or Script), including the Low eligibility gate and the Never
+Low list. 21 cases in `evals/cases/` (12 are traps or ambiguous requests, some
+taken from past Low-routing failures) plus 5 in `evals/holdout/` that are never
+used while tuning.
+
+```bash
+node evals/run.mjs --runs 3                  # cases set; report in evals/results/
+node evals/run.mjs --set holdout --runs 3    # holdout: run once, at the end
+node evals/run.mjs --case trap-schema-migration --runs 5 --model anthropic/claude-sonnet-5-5
+```
+
+- Needs `omp` on `PATH` (Node >= 20, no dependencies). Each run is a separate
+  `omp -p` call, so it spends tokens: the full cases set at 3 runs cost about
+  $0.18 on `claude-haiku-5-5`. `--max-cost` caps each run (default $0.5).
+- Grading is deterministic: each case has 3-6 PASS/FAIL checks (triage, schema,
+  ids present, acceptable tiers, Never-Low, deterministic checks on Script) run
+  by `evals/grader.mjs` on the model's JSON answer. No LLM judge is involved.
+- The report lists per-case pass rate, flaky cases (pass in some runs only),
+  cost and time.
+- `evals/cases.lock` fingerprints the cases, holdout, grader and runner;
+  `run.mjs` exits with code 3 if they changed. Use `--relock` only for a
+  deliberate change.
+- **Self-improving loop:** paste `evals/improve.md` into an agent. It may edit
+  only `SKILL.md`, makes one small change per iteration, keeps it if the pass
+  rate rose (commit `eval-loop: ...`) and reverts it otherwise, logs every
+  attempt in `evals/log.md`, and stops at 95% or 20 iterations. Then run the
+  holdout once.
+- **Add a case from a real failure:** copy a case folder, put the request and
+  stable subtask ids in `input.md`, the expected triage, accepted tiers,
+  `neverLow` and `script` ids in `expected.json`, and why it matters (with the
+  thread id or commit) in `notes.md`. Then `node evals/run.mjs --relock`.
 
 ## Layout
 
@@ -255,6 +291,8 @@ tier-router/
 │   ├── references/harnesses.md        # Per-harness dispatch & role patterns
 │   └── scripts/tier_config.mjs        # Global/project custom harness config helper
 ├── tests/test.mjs                     # Helper script test suite
+├── tests/evals.test.mjs               # Eval grader and lock tests
+├── evals/                             # Routing evals, runner, improve-loop prompt
 ├── README.md
 └── LICENSE
 ```

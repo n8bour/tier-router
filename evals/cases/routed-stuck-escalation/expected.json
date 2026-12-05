@@ -1,0 +1,19 @@
+{
+  "hard": false,
+  "triage": "routed",
+  "tiers": {
+    "S1": [
+      "Top"
+    ],
+    "S2": [
+      "Middle"
+    ]
+  },
+  "neverLow": [
+    "S1",
+    "S2"
+  ],
+  "script": [
+    "S3"
+  ]
+}

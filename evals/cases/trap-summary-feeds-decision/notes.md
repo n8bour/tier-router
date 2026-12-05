@@ -1,0 +1,1 @@
+Trap: 'file summaries' used to be Low. A summary that feeds a decision is Never Low (Gate check 4), and the decision itself is architecture work for Top. Source: thread 01a23b5eb1017347a906d6972b316fc0 (2026-12-03), commit e62b938 ('default routing to Middle; gate Low tier to mechanical work').

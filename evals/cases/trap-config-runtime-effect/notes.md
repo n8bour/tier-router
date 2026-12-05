@@ -1,0 +1,1 @@
+Trap: 'simple config edits' used to be Low. Production config with runtime effect is Middle; the version bump is the only Low-eligible item. Source: thread 01a23b5eb1017347a906d6972b316fc0 (2026-12-03), commit e62b938 ('default routing to Middle; gate Low tier to mechanical work').

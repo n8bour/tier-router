@@ -231,3 +231,12 @@ For any non-trivial task, follow this loop:
 - **Zero-token checks first:** Scripts catch syntax, types, scope leaks, and failing assertions for free.
 - **Verify exact model IDs:** Before pinning in a new environment, run the harness model list (`agy models`, `swarm(action:"models", all:true)`, etc.) rather than guessing unavailable IDs.
 - **Pre-route check:** Before assigning a subtask, apply the Low gate in Step 2. If it is unclear, assign Middle. Routing a task down and then escalating it costs more than routing it to Middle once.
+
+---
+
+## Mistakes to avoid
+
+- 2026-12-03: Log/error mining, file summaries, codebase discovery, and simple config edits were routed to Low, and the diagnoses and summaries that fed the plan came back wrong. Default every subtask to Middle and use Low only after all four gate checks pass, because a wrong Low answer forces a Middle rerun that costs more than the Low call saved.
+- 2026-12-03: A Low attempt that hit ambiguity was retried on Low (the old rule allowed 2 failures on Low before escalating). Escalate a Low subtask to Middle on its first ambiguity and never retry it on Low, because two failed Low attempts plus the escalation cost more than routing it to Middle once.
+- 2026-11-30: Reconfiguring tier models assumed the user was inside the plugin install folder, and the user asked for `/tier-router config` to work from anywhere. Call the helper by its absolute path under `<skill_dir>` and never ask the user to `cd`, because the install lives in a version-keyed plugin cache the user never works in.
+- 2026-11-29: Unconfigured harnesses (`pi`, `omp`) were asked for Top/Middle/Low model IDs as plain text. Discover the live model list and present it in the harness's native picker, never invent IDs, because typed IDs can name models the user cannot run.
